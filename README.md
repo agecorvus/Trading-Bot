@@ -31,11 +31,11 @@ git clone https://github.com/agecorvus/Trading-Bot.git
 cd Trading-Bot
 mkdir -p trader/state logs
 cp config.example.json trader/config.json   # limits for the stocks bot
-cp .env.example .env                        # put your PAPER keys here (never commit this file)
+python3 bot/configure.py                    # asks ONLY for your Alpaca paper keys and a Telegram bot token
 python3 -m unittest discover -s bot/tests   # all tests should pass
 python3 bot/panel.py                        # status of every bot
-python3 bot/crypto.py estado                # crypto bot status
 ```
+Step-by-step guide with where to get the keys: [`docs/SETUP.md`](docs/SETUP.md). Nothing secret is ever stored in the repository.
 
 Each bot is an independent long-running process. On Linux the simplest way is one systemd *user* service per bot (`Restart=always`) running e.g. `python3 bot/crypto.py`. `.env`, `trader/`, `logs/` and databases are in `.gitignore`, so your keys and data stay on your machine.
 
@@ -54,6 +54,9 @@ Inspired by freqtrade. Computed from the trade journal, so they survive restarts
 
 ### Dynamic exits (`bot/cexits.py`)
 Breakeven, trailing stop and a target that decays over time, enabled with an `exits` key in `crypto.json`. **Off by default**: in our simulation they did worse than a plain fixed stop and target. They are there so you can test them on your own data.
+
+### Performance metrics (`bot/metrics.py`)
+Win rate, profit factor, expectancy, SQN, Sharpe/Sortino per trade, max drawdown, Calmar and Kelly fraction from the trade journal, plus a plain verdict ("too few trades", "no edge", "possible edge"). Shown in the panel and in the weekly lessons report. `bot/sizing.py` has building blocks for inverse-volatility weights and fixed-risk position size (not wired into the live bots).
 
 ### Status panel
 `python3 bot/panel.py` (or `--json`) shows every bot, its last log activity, crypto capital and open positions, active locks, the BTC regime and any problem such as a stopped or silent bot.

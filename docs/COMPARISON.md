@@ -53,3 +53,14 @@ Rules: dip ≥ 7 % in 1 h, target +6 %, stop −5 %, 4 h, 10 % of capital per tr
 | decaying ROI + filter | −89 $ | −86 $ |
 
 Honest reading: **buying dips has no proven edge**; the regime filter does not create one, it only avoids trading when the market is bad. Dynamic exits did not help, so they are off. None of this guarantees profit.
+
+## Second round: more projects reviewed
+[backtesting.py](https://github.com/kernc/backtesting.py), [jesse](https://github.com/jesse-ai/jesse), [OctoBot](https://github.com/Drakkar-Software/OctoBot), [QuantConnect Lean](https://github.com/QuantConnect/Lean) (risk and portfolio models) and [PyPortfolioOpt](https://github.com/PyPortfolio/PyPortfolioOpt).
+
+| Idea seen there | What we did |
+|---|---|
+| Standard performance statistics (SQN, Sharpe, Sortino, Calmar, Kelly, profit factor) in backtesting.py and jesse | `bot/metrics.py`, shown in the panel and the weekly report, with an honest verdict that refuses to judge with fewer than 30 trades |
+| Risk-parity / inverse-volatility weights (Lean, PyPortfolioOpt) and fixed-risk sizing | `bot/sizing.py` (tested building blocks, not live) |
+| Portfolio-level drawdown stop and per-security trailing stop (Lean `Risk/`) | We already have the portfolio brake (coordinator) and `bot/cexits.py`; a simulation said trailing hurts this strategy, so it stays off |
+| One-command onboarding (OctoBot) | `bot/configure.py`: asks only for Alpaca paper keys and a Telegram token, tests both |
+| Heavy ML / reinforcement learning (qlib, FinRL) | Deliberately not added: too easy to overfit a small data set; we prefer simple rules checked out of sample |

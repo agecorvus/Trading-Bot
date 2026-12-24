@@ -91,6 +91,13 @@ def texto(e):
     c = e["cripto"]
     L += ["", "CRIPTO  capital %.2f $ · realizado %+.2f $ · %d operaciones (%d ganadas) · abiertas: %s"
           % (c["capital"], c["realizado"] or 0, c["operaciones"], c["ganadas"], ", ".join(c["abiertas"]) or "ninguna")]
+    try:
+        import metrics, protections
+        tr = [r for _, r in protections.read_trades(os.path.join(ROOT, "trader", "state", "crypto_trades.jsonl"))]
+        if tr:
+            L += ["  " + x for x in metrics.text(metrics.stats(tr, 10000.0)).split("\n")]
+    except Exception:  # noqa: BLE001
+        pass
     if c["bloqueo_global"]:
         L.append("  ⛔ compras bloqueadas hasta %s: %s" % (datetime.fromtimestamp(c["bloqueo_global"]["until"]).strftime("%d-%m %H:%M"), c["bloqueo_global"]["why"]))
     for s, b in c["monedas_bloqueadas"].items():

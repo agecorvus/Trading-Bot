@@ -123,6 +123,11 @@ def revision(write=True):
     t = _read(TRADES)
     L.append("## Cripto (%d operaciones, %s)" % (len(t), _stats(t) if t else "sin datos"))
     if t:
+        try:
+            import metrics
+            L += ["", "Métricas (¿hay ventaja real?):", "    " + metrics.text(metrics.stats(t, 10000.0)).replace("\n", "\n    "), ""]
+        except Exception as e:  # noqa: BLE001
+            L.append("(métricas no disponibles: %s)" % e)
         for key, name in (("why", "motivo de salida"),):
             g = defaultdict(list)
             for r in t:
