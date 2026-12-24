@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import alpaca, notify, lessons, protections, cexits
+import alpaca, notify, lessons, protections, cexits, heartbeat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONF = os.path.join(ROOT, "bot", "crypto.json")
@@ -329,6 +329,7 @@ class Bot:
                self.conf["hold_minutes"], equity(self.st)))
         last_scan = 0
         while True:
+            heartbeat.beat("crypto")
             try:
                 self.check_exits()
                 slot = int(time.time() // 300)

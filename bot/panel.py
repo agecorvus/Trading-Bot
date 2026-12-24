@@ -47,6 +47,10 @@ def edad_log(fname):
         return None
 
 
+# service -> (heartbeat name, max minutes without a beat). A beat means the main loop is still turning.
+LATIDO = {"crypto-bot": ("crypto", 10), "trend-bot": ("trend", 20), "coordinator-bot": ("coordinator", 20)}
+
+
 def salud(now=None):
     """Lista de problemas: servicio parado o log mudo más tiempo del normal. Vacía = todo bien."""
     problemas = []
@@ -55,6 +59,14 @@ def salud(now=None):
         if est != "active":
             problemas.append("%s: servicio %s" % (name, est))
             continue
+        if name in LATIDO:
+            import heartbeat
+            hb, lim = LATIDO[name]
+            ed = heartbeat.age_min(hb, now)
+            if ed is not None:
+                if ed > lim:
+                    problemas.append("%s: sin latido desde hace %d min (normal < %d): colgado" % (name, ed, lim))
+                continue
         ed = edad_log(log)
         if ed is not None and ed > maxmin:
             problemas.append("%s: sin escribir en %s desde hace %d min (normal < %d)" % (name, log, ed, maxmin))

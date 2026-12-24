@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import alpaca, guards, notify, lessons, panel
+import alpaca, guards, notify, lessons, panel, heartbeat, watchdog
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE = os.path.join(ROOT, "trader", "state", "coordinator.json")
@@ -145,18 +145,22 @@ class Coordinator:
         if down and time.time() - st.get("down_alert", 0) > 3600:
             say("⚠️ Bot caído: %s. systemd lo reintenta cada 30 s; si sigue así, revisa logs/." % ", ".join(down))
             st["down_alert"] = time.time()
-        try:                                        # bot "vivo" en systemd pero sin dar señales en su log (colgado)
-            mudos = [x for x in panel.salud() if "sin escribir" in x]
+        try:                                        # bot stopped, or alive in systemd but hung (no heartbeat)
+            problemas = [x for x in panel.salud() if not x.startswith("coordinator-bot")]
         except Exception as e:  # noqa: BLE001
-            mudos = []; log("salud: %s" % e)
-        if mudos and time.time() - st.get("mute_alert", 0) > 6 * 3600:
-            say("⚠️ Posible bot colgado:\n" + "\n".join(mudos))
-            st["mute_alert"] = time.time()
+            problemas = []; log("salud: %s" % e)
+        if problemas:
+            acciones = watchdog.fix(problemas, st)
+            log("vigilante: %s" % "; ".join(acciones))
+            if time.time() - st.get("mute_alert", 0) > 3600:
+                say("🛠 Vigilante: " + "\n".join(acciones))
+                st["mute_alert"] = time.time()
         save(STATE, st)
 
     def run(self):
         log("arranca: cuentas %s" % ", ".join(accounts()))
         while True:
+            heartbeat.beat("coordinator")
             try:
                 self.tick()
             except Exception as e:

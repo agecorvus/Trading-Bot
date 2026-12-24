@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import alpaca, notify, lessons
+import alpaca, notify, lessons, heartbeat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE = os.path.join(ROOT, "trader", "state", "trend_state.json")
@@ -163,6 +163,7 @@ class Bot:
     def run(self):
         log("arranca (%s)" % ("cuenta propia" if self.c else "solo señales, sin claves TREND"))
         while True:
+            heartbeat.beat("trend")
             try:
                 now = datetime.now(NY); today = now.strftime("%Y-%m-%d")
                 if (now.hour, now.minute) >= RUN_AT and now.hour < 16 and self.st.get("last_run") != today and self.trading_day():
