@@ -6,6 +6,7 @@ import datetime as dt
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -26,23 +27,27 @@ def creds(env=None):
     return env.get("TELEGRAM_BOT_TOKEN"), env.get("TELEGRAM_CHAT_ID")
 
 
-def api(method, body, env=None, timeout=20):
+def api(method, body, env=None, timeout=20, sleep=time.sleep):
     token, _ = creds(env)
     if not token:
         raise TelegramError("Telegram sin configurar")
     req = urllib.request.Request("https://api.telegram.org/bot%s/%s" % (token, method),
                                  data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            doc = json.loads(r.read().decode())
-    except urllib.error.HTTPError as e:
+    for attempt in range(3):                   # Telegram resets connections now and then: retry on network errors only
         try:
-            desc = json.loads(e.read().decode()).get("description", "")
-        except Exception:  # noqa: BLE001
-            desc = ""
-        raise TelegramError("Telegram %s: HTTP %d %s" % (method, e.code, desc[:120])) from None
-    except (urllib.error.URLError, OSError) as e:
-        raise TelegramError("sin conexión con Telegram: %s" % getattr(e, "reason", e)) from None
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                doc = json.loads(r.read().decode())
+            break
+        except urllib.error.HTTPError as e:
+            try:
+                desc = json.loads(e.read().decode()).get("description", "")
+            except Exception:  # noqa: BLE001
+                desc = ""
+            raise TelegramError("Telegram %s: HTTP %d %s" % (method, e.code, desc[:120])) from None
+        except (urllib.error.URLError, OSError) as e:
+            if attempt == 2:
+                raise TelegramError("sin conexión con Telegram: %s" % getattr(e, "reason", e)) from None
+            sleep(2 * (attempt + 1))
     if not doc.get("ok"):
         raise TelegramError("Telegram %s: %s" % (method, doc.get("description", "error")))
     return doc.get("result")

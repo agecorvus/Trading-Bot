@@ -14,6 +14,7 @@ Las claves se leen de .env y nunca se imprimen ni se registran.
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -21,6 +22,8 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENV = os.path.join(ROOT, ".env")
 CONFIG = os.path.join(ROOT, "trader", "config.json")
+RETRIES = 3     # attempts for GET requests
+BACKOFF = 2.0   # seconds, multiplied by the attempt number
 PAPER_URL = "https://paper-api.alpaca.markets"
 LIVE_URL = "https://api.alpaca.markets"
 DATA_URL = "https://data.alpaca.markets"
@@ -81,15 +84,24 @@ class Alpaca:
         req = urllib.request.Request(url, data=data, method=method, headers={
             "APCA-API-KEY-ID": self._key, "APCA-API-SECRET-KEY": self._secret,
             "Accept": "application/json", "Content-Type": "application/json"})
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                txt = r.read().decode()
-                return json.loads(txt) if txt else None
-        except urllib.error.HTTPError as e:
-            msg = e.read().decode("utf-8", "replace")[:300]
-            raise AlpacaError("Alpaca %s %s -> HTTP %d: %s" % (method, url.split("?")[0].replace(self.base, ""), e.code, msg))
-        except (urllib.error.URLError, OSError) as e:
-            raise AlpacaError("sin conexión con Alpaca: %s" % getattr(e, "reason", e))
+        # Reads (GET) are retried with backoff on network errors, 429 and 5xx. Orders (POST/PATCH/DELETE) are never
+        # retried automatically: a retry could duplicate an order whose first attempt actually went through.
+        tries = RETRIES if method == "GET" else 1
+        for i in range(tries):
+            last = i == tries - 1
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as r:
+                    txt = r.read().decode()
+                    return json.loads(txt) if txt else None
+            except urllib.error.HTTPError as e:
+                if not last and (e.code == 429 or e.code >= 500):
+                    time.sleep(BACKOFF * (i + 1)); continue
+                msg = e.read().decode("utf-8", "replace")[:300]
+                raise AlpacaError("Alpaca %s %s -> HTTP %d: %s" % (method, url.split("?")[0].replace(self.base, ""), e.code, msg))
+            except (urllib.error.URLError, OSError) as e:
+                if not last:
+                    time.sleep(BACKOFF * (i + 1)); continue
+                raise AlpacaError("sin conexión con Alpaca: %s" % getattr(e, "reason", e))
 
     # --- cuenta y mercado
     def account(self):
