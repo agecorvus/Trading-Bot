@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import alpaca, notify, lessons
+import alpaca, notify, lessons, protections, cexits
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONF = os.path.join(ROOT, "bot", "crypto.json")
@@ -162,7 +162,8 @@ class Bot:
         pos = {"qty": qty, "entry": px, "cost": size, "stop": px * (1 - cf["stop_pct"] / 100),
                "target": px * (1 + cf["target_pct"] / 100), "until": time.time() + cf["hold_minutes"] * 60,
                "t": datetime.now().isoformat(timespec="seconds"), "drop": round(100 * ch, 2),
-               "regime": (lessons.regimen() or {}).get("ratio")}
+               "regime": (lessons.regimen() or {}).get("ratio"),
+               "t0": time.time(), "peak": px, "trough": px}
         st["open"][sym] = pos; save(STATE, st)
         log("COMPRA %s %.6g @ %.6g (%.2f $) tras caer %.1f %%" % (sym, qty, px, size, -100 * ch))
         say("🟢 Compro %s por %.2f $ a %s (ha caído %.1f %% en 1 h).\nObjetivo %s (+%s %%) · stop %s (−%s %%) · máx. %d min.\nCapital cripto: %.2f $"
@@ -191,7 +192,9 @@ class Bot:
         st["realized"] = round(st["realized"] + pnl, 2)
         del st["open"][sym]
         st.setdefault("last_exit", {})[sym] = time.time()   # espera antes de volver a comprar esta moneda
-        rec = dict(pos, symbol=sym, trigger=price_now0, exit=price_now, exit_t=datetime.now().isoformat(timespec="seconds"), why=why, pnl=pnl)
+        e0 = pos["entry"]
+        rec = dict(pos, symbol=sym, mfe=round(100 * (pos.get("peak", e0) / e0 - 1), 2), mae=round(100 * (pos.get("trough", e0) / e0 - 1), 2),
+                   trigger=price_now0, exit=price_now, exit_t=datetime.now().isoformat(timespec="seconds"), why=why, pnl=pnl)
         with open(TRADES, "a") as f:
             f.write(json.dumps(rec) + "\n")
         icon = "✅" if pnl > 0 else "🔻"
@@ -247,11 +250,14 @@ class Bot:
             p = px.get(sym)
             if p is None:
                 continue
-            if (p >= pos["target"] or p <= pos["stop"]) and not self.confirm_exit(sym, p):
+            stop, target, peak, swhy = cexits.levels(pos, p, time.time(), self.conf)
+            if peak > pos.get("peak", 0) or p < pos.get("trough", p + 1):       # máximo y mínimo de cada operación: diario para aprender
+                pos["peak"] = peak; pos["trough"] = min(pos.get("trough", p), p); save(STATE, self.st)
+            if (p >= target or p <= stop) and not self.confirm_exit(sym, p):
                 continue
-            if p <= pos["stop"]:
-                self.sell(sym, "stop", p)
-            elif p >= pos["target"]:
+            if p <= stop:
+                self.sell(sym, swhy, p)
+            elif p >= target:
                 self.sell(sym, "objetivo", p)
             elif time.time() >= pos["until"]:
                 self.sell(sym, "tiempo", p)
@@ -288,6 +294,11 @@ class Bot:
             s = signal(rows, cf["drop_pct"] / 100)
             if s and st["seen"].get(sym) != s[1]:
                 sig.append((s[0], sym, s[1]))
+        glob, pairs = protections.check(protections.read_trades(TRADES), equity(st), cf.get("protections"))
+        if glob and st.get("lock_notified") != int(glob["until"]):
+            st["lock_notified"] = int(glob["until"]); save(STATE, st)
+            log("PROTECCIÓN: sin compras hasta %s · %s" % (datetime.fromtimestamp(glob["until"]).strftime("%d-%m %H:%M"), glob["why"]))
+            say("⛔ Protección: el bot de cripto no compra hasta %s.\nMotivo: %s." % (datetime.fromtimestamp(glob["until"]).strftime("%d-%m %H:%M"), glob["why"]))
         rf = cf.get("regime_filter") or {}
         reg = lessons.regimen() if rf.get("enabled") and sig else None
         bought = 0
@@ -299,6 +310,11 @@ class Bot:
                 # lección 04-12…21-12: las 18 compras fueron con BTC bajo su media de 200 días y todas sumaron pérdida
                 log("señal %s (%.1f %%) descartada por régimen: BTC %.0f %% de su media200" % (sym, -100 * ch, 100 * reg["ratio"]))
                 lessons.log_blocked(sym, -100 * ch, (last_prices([sym]) or {}).get(sym), "regimen %.3f" % reg["ratio"])
+                continue
+            lock = glob or pairs.get(sym)
+            if lock:
+                log("señal %s (%.1f %%) descartada por protección: %s" % (sym, -100 * ch, lock["why"]))
+                lessons.log_blocked(sym, -100 * ch, (last_prices([sym]) or {}).get(sym), "proteccion")
                 continue
             bought += 1
             try:

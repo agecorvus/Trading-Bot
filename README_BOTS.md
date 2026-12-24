@@ -30,6 +30,16 @@ Los archivos `.env`, `trader/`, `logs/` y las bases de datos están en `.gitigno
 - El coordinador manda esa revisión cada sábado. **Solo propone**: nunca cambia parámetros por su cuenta; decides tú.
 - `bot/backtest.py --from AAAA-MM-DD --to AAAA-MM-DD [--replays N] [--roto %]` repite la estrategia de acciones sobre velas históricas de Alpaca.
 
+## Protecciones, panel y salud (nuevo)
+- `bot/protections.py`: protecciones al estilo freqtrade (`guard`: tras N pérdidas seguidas no compra durante X min; `drawdown`; `pair`). Se configuran en `bot/crypto.json` → `protections`. Por defecto solo está activa `guard`, porque en la simulación las otras dos empeoraron.
+- `bot/cexits.py`: breakeven, trailing stop y objetivo que baja con el tiempo. **Apagado por defecto** (clave `exits` en `crypto.json`): en la simulación empeoró. Está para que lo pruebes con tus datos.
+- `bot/panel.py` (`python3 bot/panel.py`): estado de los 4 bots, protecciones activas, régimen de BTC y problemas (servicio parado o bot «mudo»). El coordinador avisa por Telegram si un bot se cuelga.
+- Cada operación de cripto guarda `mfe` y `mae` (mejor y peor momento) para que `lessons.py` pueda decir qué habría pasado con otro stop.
+
+## Simulación cripto y comparativa
+- `research/sim.py`, `research/sim2_cripto.py`: simulador con comisiones y diferencial reales. Descarga velas con `python3 research/dl_cripto.py research/data` (carpeta `data` junto a los scripts) y ejecuta `python3 research/sim2_cripto.py`.
+- `docs/COMPARATIVA.md`: qué hacen freqtrade, binance-trade-bot, gekko y Superalgos, qué hemos tomado, qué añadimos y los resultados (honestos: el rebote tras caída no tiene ventaja demostrada).
+
 ## Avisos
 - Datos de ejemplo y límites pequeños (cuenta de 90 $). Ajústalos a tu caso.
 - Prueba cualquier cambio en demo durante semanas y compáralo con las simulaciones antes de pensar en dinero real. Eso es decisión tuya.

@@ -57,5 +57,17 @@
   "_nota": "2026-12-24: no compra caídas si BTC está bajo su media de 200 días. Las 18 compras del 04-12 al 21-12 fueron con BTC bajo la media y sumaron -1.092,7 $. Las señales bloqueadas se guardan en crypto_blocked.jsonl para comprobar qué habrían dado."
  },
  "max_new_per_scan": 2,
- "confirm_exit_pct": 1
+ "confirm_exit_pct": 1,
+ "protections": {
+  "enabled": true,
+  "guard": {
+   "n": 3,
+   "lookback_min": 1440,
+   "lock_min": 240
+  },
+  "drawdown": null,
+  "pair": null,
+  "_nota": "2026-12-24 (sim2, 2025-06→2026-12, costes reales): solo 'guard' ayuda algo con el filtro de régimen (A +52 $, B +4 $ vs A -45 / B +13 sin ella). drawdown y pair empeoraron en la parte B (-96 $ y -77 $), por eso están apagadas (null). Se pueden activar copiando los valores de bot/protections.py DEFAULT."
+ },
+ "_exits_nota": "2026-12-24 sim2: breakeven, trailing y ROI decreciente (bot/cexits.py, clave 'exits') EMPEORARON en la parte B (hasta -1.067 $ sin filtro, -86 a -430 $ con filtro) frente a las salidas fijas (+13 $). Por eso no hay clave 'exits': el bot usa stop y objetivo fijos."
 }

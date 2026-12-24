@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import alpaca, guards, notify, lessons
+import alpaca, guards, notify, lessons, panel
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE = os.path.join(ROOT, "trader", "state", "coordinator.json")
@@ -145,6 +145,13 @@ class Coordinator:
         if down and time.time() - st.get("down_alert", 0) > 3600:
             say("⚠️ Bot caído: %s. systemd lo reintenta cada 30 s; si sigue así, revisa logs/." % ", ".join(down))
             st["down_alert"] = time.time()
+        try:                                        # bot "vivo" en systemd pero sin dar señales en su log (colgado)
+            mudos = [x for x in panel.salud() if "sin escribir" in x]
+        except Exception as e:  # noqa: BLE001
+            mudos = []; log("salud: %s" % e)
+        if mudos and time.time() - st.get("mute_alert", 0) > 6 * 3600:
+            say("⚠️ Posible bot colgado:\n" + "\n".join(mudos))
+            st["mute_alert"] = time.time()
         save(STATE, st)
 
     def run(self):
