@@ -1,13 +1,13 @@
-"""Protecciones al estilo freqtrade (StoplossGuard, MaxDrawdown, LowProfitPairs) para el bot de cripto.
+"""freqtrade-style protections (StoplossGuard, MaxDrawdown, LowProfitPairs) for the crypto bot.
 
-Sin estado propio: se calculan siempre a partir del diario de operaciones (crypto_trades.jsonl), así que
-sobreviven a reinicios y son fáciles de probar. Cada regla devuelve un bloqueo (global o de una moneda)
-con la hora en que termina y el motivo. Solo decide si se puede COMPRAR; las ventas nunca se bloquean.
+Stateless: always computed from the trade journal (crypto_trades.jsonl), so they survive restarts and are easy to test.
+Each rule returns a lock (global or for one coin) with its end time and reason. It only decides whether we may BUY;
+sells are never blocked.
 
 Config (bot/crypto.json -> "protections"):
-  guard: {n, lookback_min, lock_min}   n pérdidas dentro de la ventana -> bloqueo global
-  drawdown: {pct, lookback_min, lock_min}   caída acumulada (en % del capital) dentro de la ventana -> bloqueo global
-  pair: {n, lookback_min, lock_min}    n operaciones de una moneda con suma negativa -> bloqueo de esa moneda
+  guard: {n, lookback_min, lock_min}        n losing trades inside the window -> global lock
+  drawdown: {pct, lookback_min, lock_min}   cumulative loss (% of capital) inside the window -> global lock
+  pair: {n, lookback_min, lock_min}         n trades of one coin with a negative sum -> lock for that coin
 """
 import json
 import time

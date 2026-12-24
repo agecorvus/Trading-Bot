@@ -1,7 +1,7 @@
-"""Panel único: estado de los 4 bots de un vistazo (servicios, latido de los logs, cripto, protecciones, régimen).
-Uso:  python3 bot/panel.py            (texto)
-      python3 bot/panel.py --json     (para otros programas)
-También lo usa el coordinador para avisar si un bot lleva mucho rato sin dar señales de vida (`salud()`)."""
+"""Single status panel: the 4 bots at a glance (services, log heartbeat, crypto, protections, regime).
+Usage:  python3 bot/panel.py            (text)
+        python3 bot/panel.py --json     (for other programs)
+The coordinator also uses it to alert when a bot has been silent for too long (`salud()`)."""
 import json
 import os
 import subprocess

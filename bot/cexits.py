@@ -1,10 +1,10 @@
-"""Salidas dinámicas del bot de cripto (ideas de freqtrade: breakeven, trailing stop, ROI decreciente).
+"""Dynamic exits for the crypto bot (freqtrade ideas: breakeven, trailing stop, decaying ROI).
 
-Función pura: dado la posición y el precio actual calcula el stop y el objetivo vigentes.
-Config (bot/crypto.json -> "exits"), todo opcional; sin "exits" se comporta como siempre (stop y objetivo fijos):
-  breakeven_at_pct, breakeven_lock_pct   al subir X % el stop sube a entrada + Y % (cubre comisiones)
-  trail_at_pct, trail_pct                al subir X % el stop sigue al máximo a Y % por debajo
-  roi                                    [[minutos, objetivo %], ...] el objetivo baja con el tiempo
+Pure function: given the position and the current price it returns the stop and target in force.
+Config (bot/crypto.json -> "exits"), all optional; without "exits" it behaves as before (fixed stop and target):
+  breakeven_at_pct, breakeven_lock_pct   after a rise of X % the stop moves to entry + Y % (covers fees)
+  trail_at_pct, trail_pct                after a rise of X % the stop follows the peak at Y % below it
+  roi                                    [[minutes, target %], ...] the target decays with time
 """
 
 
