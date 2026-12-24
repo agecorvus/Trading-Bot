@@ -1,0 +1,8 @@
+# Secretos y datos locales: nunca en git
+.env
+*.env
+trader/
+logs/
+*.db
+*.sqlite*
+__pycache__/

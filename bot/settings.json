@@ -1,0 +1,131 @@
+{
+  "_doc": "Reglas del servicio que el repo no trae. Horas de mercado en America/New_York.",
+  "min_target_first_pct": 40,
+  "prob_mode": "conditional",
+  "max_open_positions": 3,
+  "max_weekly_loss_usd": 5.99,
+  "weekly_pause_until": "monday",
+  "max_consecutive_losses": 3,
+  "consecutive_losses_pause_until": "next_trading_day",
+  "fx": {
+    "source": "BCE (ecb.europa.eu eurofxref-daily, gratuito, sin clave)",
+    "conversion_cost_pct": 1.5,
+    "conversion_cost_status": "tarifa Alpaca (Local Currency Transfers, máx. 40 $ por transferencia), leída del PDF de tarifas el 2026-12-02",
+    "_note": "Se cobra al ingresar y al retirar, no en cada operación. En las propuestas se muestra lo que costaría convertir a € el resultado."
+  },
+  "universe": {
+    "indexes": [
+      "sp500",
+      "nasdaq100"
+    ],
+    "min_price": 5,
+    "max_price": 26.98,
+    "min_avg_volume": 1000000,
+    "avg_volume_days": 20,
+    "max_spread_pct": 0.1,
+    "_spread_note": "El spread se filtra en la fase 3 con cotizaciones de Alpaca (Yahoo no da bid/ask gratis)",
+    "rebuild_at_ny": "08:30"
+  },
+  "_prob_doc": "objetivo_primero / (objetivo_primero + stop_primero) >= min_target_first_pct",
+  "require_positive_net_ev": true,
+  "fees": {
+    "commission_usd": 0,
+    "sec_fee_rate_sells": 2.06e-05,
+    "taf_per_share": 0,
+    "cat_per_share": 3e-06,
+    "rounding": "cada tasa se suma por día y se redondea hacia arriba al céntimo",
+    "per_trade_estimate_usd": 0.02,
+    "source": "https://files.alpaca.markets/disclosures/library/BrokFeeSched.pdf (2026-12-02)"
+  },
+  "news": {
+    "allow_earnings": false,
+    "_allow_earnings_doc": "true = permite proponer valores que presentan resultados hoy o el siguiente día de mercado",
+    "macro_block_minutes": 15,
+    "news_hours": 24,
+    "negative_high_blocks": true,
+    "_doc": "Fuentes: Alpaca noticias, SEC EDGAR, Yahoo RSS, RSS Fed/CNBC/MarketWatch, Nasdaq (resultados y macro secundaria), BLS/BEA/Fed (macro oficial), House Clerk (Congreso)"
+  },
+  "schedule": {
+    "_doc": "Horas en America/New_York. Solo días de mercado según el calendario de Alpaca. Los límites del config (no_entries_before/after, flat_by) se aplican además: manda el más restrictivo.",
+    "windows": [
+      {
+        "name": "observe",
+        "from": "09:30",
+        "to": "09:45",
+        "entries": false,
+        "label": "Observación: calcula el rango de apertura, sin entradas"
+      },
+      {
+        "name": "main",
+        "from": "09:45",
+        "to": "11:30",
+        "entries": true,
+        "label": "Ventana principal"
+      },
+      {
+        "name": "reduced",
+        "from": "11:30",
+        "to": "14:00",
+        "entries": true,
+        "label": "Modo reducido: solo setups de puntuación muy alta"
+      },
+      {
+        "name": "second",
+        "from": "14:00",
+        "to": "15:45",
+        "entries": true,
+        "label": "Segunda ventana"
+      },
+      {
+        "name": "closing",
+        "from": "15:45",
+        "to": "16:00",
+        "entries": false,
+        "label": "Cierre: sin entradas nuevas; aviso y propuesta de cerrar posiciones"
+      }
+    ],
+    "reduced_mode": {
+      "min_conditional_pct": 50,
+      "min_news_score": 0,
+      "_doc": "confirmado por el usuario el 2026-12-02"
+    },
+    "cycle_minutes": 5,
+    "early_close_rule": "Media jornada: lo anterior a las 12:00 NY sigue anclado a la apertura; lo posterior se adelanta lo mismo que el cierre (13:00 = −3 h): no_entries_after 12:30, flat_by 12:55, cierre 12:45–13:00. Las ventanas nunca se solapan.",
+    "premarket_summary": {
+      "at_ny": "09:00",
+      "_doc": "Siempre 30 min antes de la apertura (09:30 NY, también en media jornada); la hora de Madrid varía sola con el cambio de hora"
+    }
+  },
+  "auto_buy": {
+    "enabled": true,
+    "paper_only": true,
+    "min_conditional_pct": 80,
+    "confidence": "alta",
+    "min_ev_usd": 0.0,
+    "no_negative_news": true,
+    "macro_clear_minutes": 30,
+    "max_per_day": null,
+    "_nota": "2026-12-03: el usuario pidió que en PAPER el bot opere sin preguntar ('quizás no estoy'). mode=all: toda propuesta que pase los filtros normales se compra sola; tope diario = max_trades_per_day del config. mode=obvious: solo con los umbrales de abajo. En REAL nunca automático (paper_only).",
+    "mode": "all"
+  },
+  "auto_sell": {
+    "enabled": true,
+    "paper_only": true,
+    "check_seconds": 60,
+    "breakeven_at_r": 1.0,
+    "setup_broken": "cierre de vela de 5 min por debajo del máximo del rango de apertura Y prob. condicional desde el precio actual < 50 %",
+    "_nota": "Fase 7. En PAPER vende/sube stop solo; en REAL propone con botones."
+  },
+  "one_per_sector": true,
+  "_diversificacion": "2026-12-03: el usuario pidió 3 posiciones a la vez, cada una de un sector distinto. 30 % x 90 $ = 27 $ por posición; universo hasta 27 $ (acciones enteras).",
+  "_umbral": "2026-12-03: el usuario aceptó bajar 60→40 % (equilibrio con 2R = 33 %) y VE neto > 0; modo reducido 70→50 % (+10 como antes). Cuenta 90 $.",
+  "compounding": {
+    "enabled": true,
+    "position_pct": 30,
+    "loss_per_trade_pct": 1.111,
+    "daily_loss_pct": 3.333,
+    "weekly_loss_pct": 6.667,
+    "at_ny": "08:00",
+    "_nota": "2026-12-03 aprobado por el usuario: presupuesto y límites = % del saldo real, recalculados cada día antes de abrir."
+  }
+}
