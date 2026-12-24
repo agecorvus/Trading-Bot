@@ -79,6 +79,41 @@ def regimen(ttl=6 * 3600):
         return None
 
 
+ALL_CACHE = os.path.join(ST, "regime_all_cache.json")
+
+
+def regimen_all(symbols, ttl=240):
+    """-> {SYM: price/200-day-average} for every coin with >= 200 daily bars (newer coins are simply missing).
+    One request for all symbols; cached `ttl` seconds. {} when there is no data (nothing gets blocked then)."""
+    try:
+        with open(ALL_CACHE) as f:
+            c = json.load(f)
+        if time.time() - c["at"] < ttl and set(symbols) <= set(c.get("asked", [])):
+            return c["v"]
+    except (OSError, ValueError, KeyError):
+        pass
+    try:
+        start = (datetime.now(timezone.utc) - timedelta(days=260)).strftime("%Y-%m-%dT00:00:00Z")
+        out, tok = {}, None
+        while True:
+            p = {"symbols": ",".join(x + "/USD" for x in symbols), "timeframe": "1Day", "start": start, "limit": 10000}
+            if tok:
+                p["page_token"] = tok
+            d = _get(p)
+            for k, bars in (d.get("bars") or {}).items():
+                out.setdefault(k.split("/")[0], []).extend(b["c"] for b in bars)
+            tok = d.get("next_page_token")
+            if not tok:
+                break
+        v = {k: round(cl[-1] / (sum(cl[-200:]) / 200), 4) for k, cl in out.items() if len(cl) >= 200}
+        os.makedirs(ST, exist_ok=True)
+        with open(ALL_CACHE, "w") as f:
+            json.dump({"at": time.time(), "v": v, "asked": list(symbols)}, f)
+        return v
+    except Exception:  # noqa: BLE001
+        return {}
+
+
 def log_blocked(sym, drop_pct, price, why):
     append(BLOCKED, {"t": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "symbol": sym,
                      "drop": round(drop_pct, 2), "price": price, "why": why})

@@ -58,6 +58,9 @@ Breakeven, trailing stop and a target that decays over time, enabled with an `ex
 ### Performance metrics (`bot/metrics.py`)
 Win rate, profit factor, expectancy, SQN, Sharpe/Sortino per trade, max drawdown, Calmar and Kelly fraction from the trade journal, plus a plain verdict ("too few trades", "no edge", "possible edge"). Shown in the panel and in the weekly lessons report. `bot/sizing.py` has building blocks for inverse-volatility weights and fixed-risk position size (not wired into the live bots).
 
+### Per-coin trend filter
+Before buying a dip the crypto bot checks that BTC *and the coin itself* trade above their own 200-day average (`regime_filter.per_coin`, on by default). The coordinator refreshes the market regime every 5 minutes and sends a Telegram message when the filter flips. Optional `RVOL_MIN` env var in `bot/backtest.py` lets you study a relative-volume filter on stock breakouts.
+
 ### Self-healing (`bot/heartbeat.py`, `bot/watchdog.py`)
 Every bot writes a heartbeat each loop turn. If a service stops, or is alive in systemd but stuck (no heartbeat), the coordinator's watchdog restarts that service (max 3 times per 6 h), sends a Telegram alert and writes an incident file with the log tail to `trader/state/incidents/`, so a person (or an AI assistant) can diagnose what a restart did not fix. It never edits code or config. To stop a bot on purpose without it being restarted, list its service name in `trader/state/watchdog-ignore`.
 

@@ -301,11 +301,17 @@ class Bot:
             say("⛔ Protección: el bot de cripto no compra hasta %s.\nMotivo: %s." % (datetime.fromtimestamp(glob["until"]).strftime("%d-%m %H:%M"), glob["why"]))
         rf = cf.get("regime_filter") or {}
         reg = lessons.regimen() if rf.get("enabled") and sig else None
+        breadth = lessons.regimen_all(cf.get("symbols", [])) if rf.get("enabled") and sig else {}
         bought = 0
         for ch, sym, t in sorted(sig):              # primero la que más ha caído
             if len(st["open"]) >= cf["max_positions"] or bought >= cf.get("max_new_per_scan", 2):
                 break
             st["seen"][sym] = t; save(STATE, st)
+            own = (breadth or {}).get(sym)         # the coin's own price / 200-day average (None: too little history)
+            if own is not None and own < rf.get("min_ratio", 1.0) and rf.get("per_coin", True):
+                log("señal %s (%.1f %%) descartada: la moneda está al %.0f %% de su propia media200" % (sym, -100 * ch, 100 * own))
+                lessons.log_blocked(sym, -100 * ch, (last_prices([sym]) or {}).get(sym), "moneda %.3f" % own)
+                continue
             if reg and reg["ratio"] < rf.get("min_ratio", 1.0):
                 # lección 04-12…21-12: las 18 compras fueron con BTC bajo su media de 200 días y todas sumaron pérdida
                 log("señal %s (%.1f %%) descartada por régimen: BTC %.0f %% de su media200" % (sym, -100 * ch, 100 * reg["ratio"]))

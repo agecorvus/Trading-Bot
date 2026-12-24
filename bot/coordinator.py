@@ -117,7 +117,30 @@ class Coordinator:
         L.append("· bots: " + ("todos activos" if not down else "CAÍDOS: " + ", ".join(down)))
         say("Resumen del día %s\n%s\nTotal: %.2f $ (%+.2f %% hoy)" % (datetime.now(MAD).strftime("%d/%m"), "\n".join(L), sum(eq.values()), day_loss_pct(eq, st["start"])))
 
+    def watch_regime(self):
+        """Every tick (5 min): refresh BTC vs its 200-day average and warn when the crypto filter flips."""
+        r = lessons.regimen(ttl=240)
+        if not r:
+            return
+        ok = r["ratio"] >= 1.0
+        try:
+            syms = json.load(open(os.path.join(ROOT, "bot", "crypto.json"))).get("symbols", [])
+            br = lessons.regimen_all(syms, ttl=240)
+            self.st["breadth"] = "%d/%d monedas sobre su media200" % (sum(1 for x in br.values() if x >= 1), len(br))
+        except Exception:  # noqa: BLE001
+            pass
+        prev = self.st.get("regime_ok")
+        self.st["regime_ok"] = ok
+        if prev is not None and prev != ok:
+            say("📈 Régimen BTC: %s (precio %.0f, media200 %.0f, %.0f %%). %s" % (
+                "ALCISTA" if ok else "BAJISTA", r["price"], r["ma200"], 100 * r["ratio"],
+                "El bot de cripto vuelve a poder comprar caídas." if ok else "El bot de cripto deja de comprar caídas."))
+
     def tick(self):
+        try:
+            self.watch_regime()
+        except Exception as e:  # noqa: BLE001  -- information only: never block the brake
+            log("regimen: %s" % e)
         st = self.st; now = datetime.now(MAD); today = now.strftime("%Y-%m-%d")
         eq = self.equities()
         if not eq:

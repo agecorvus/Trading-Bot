@@ -38,7 +38,7 @@ FEES = 0.02
 # ------------------------------------------------------------------ datos
 
 def fetch(client, sym, start, end):
-    path = os.path.join(CACHE, "%s_%s_%s.json.gz" % (sym, start, end))
+    path = os.path.join(CACHE, "%s_%s_%s_v.json.gz" % (sym, start, end))
     if os.path.exists(path):
         with gzip.open(path, "rt") as fh:
             return json.load(fh)
@@ -49,7 +49,7 @@ def fetch(client, sym, start, end):
         if tok:
             p["page_token"] = tok
         r = client._req("GET", A.DATA_URL + "/v2/stocks/bars", p, timeout=60)
-        out += [(b["t"], b["o"], b["h"], b["l"], b["c"]) for b in (r.get("bars") or {}).get(sym, [])]
+        out += [(b["t"], b["o"], b["h"], b["l"], b["c"], b.get("v", 0)) for b in (r.get("bars") or {}).get(sym, [])]
         tok = r.get("next_page_token")
         if not tok:
             break
@@ -61,6 +61,7 @@ def fetch(client, sym, start, end):
 
 O, H, LO, CL = 0, 1, 2, 3
 NB = TM.SESSION_BARS
+RVOL_MIN = float(os.environ.get("RVOL_MIN", "0") or 0)   # study knob: 0 = off (live behaviour)
 
 
 NAN = float("nan")
@@ -68,10 +69,11 @@ NAN = float("nan")
 
 class Day:
     """78 velas (o,h,l,c) en un array de doubles: ~2,5 KB por sesión en vez de ~12 KB con tuplas."""
-    __slots__ = ("a",)
+    __slots__ = ("a", "v")
 
     def __init__(self):
         self.a = array.array("d", [NAN]) * (NB * 4)
+        self.v = array.array("d", [0.0]) * NB   # volume per 5-min bar
 
     def set(self, i, o, h, l, c):
         self.a[4 * i:4 * i + 4] = array.array("d", (o, h, l, c))
@@ -89,7 +91,7 @@ class Day:
 def sessions_of(raw):
     """-> {date: Day} solo sesión regular."""
     days = {}
-    for t, o, h, l, c in raw:
+    for t, o, h, l, c, vol in raw:
         u = dt.datetime.fromisoformat(t.replace("Z", "+00:00"))
         loc = u.astimezone(NY)
         mins = loc.hour * 60 + loc.minute - TM.OPEN_MIN
@@ -99,10 +101,20 @@ def sessions_of(raw):
         if d not in days:
             days[d] = Day()
         days[d].set(mins // 5, o, h, l, c)
+        days[d].v[mins // 5] = vol
     return days
 
 
 # ------------------------------------------------------------------ piezas
+
+def rvol(days, day, k, n=20):
+    """Relative volume of bar k: its volume / mean volume of the same slot over the previous n sessions (None if unknown)."""
+    prev = [days[d].v[k] for d in sorted(days) if d < day][-n:]
+    prev = [x for x in prev if x > 0]
+    if len(prev) < 5 or days[day].v[k] <= 0:
+        return None
+    return days[day].v[k] / (sum(prev) / len(prev))
+
 
 def pool_for(days, day, cache):
     """El pool de trader-timemachine (build_pool) con las sesiones completas de los 60 días naturales previos."""
@@ -236,6 +248,9 @@ def run(frm, to, replays=2000, take_all=False, log=print):
                 if end > last_entry:
                     break
                 if b[CL] > oh:
+                    rv = rvol(days, day, k)
+                    if RVOL_MIN and (rv is None or rv < RVOL_MIN):
+                        break      # first breakout lacks volume: no trade today in this name
                     stop = math.floor((oh + ol) / 2 * 100) / 100
                     w = window_of(end, S)
                     if stop < b[CL] and w and w["entries"] and end >= int(first_in[:2]) * 60 + int(first_in[3:]):
